@@ -27,3 +27,36 @@ python -m mlops.load_test --instance local-cpu
  
 Synthetic CI results only verify wiring, not UCI model accuracy or production capacity.
 No invented metrics; fill actual measurements by executing the supplied scripts.
+
+## Observed synthetic smoke results (CI run 52106445631)
+
+Commit 75af067e7266174bb58437c6a456184a6e452722; 960 train / 240 test synthetic
+records; 5 epochs; this is a measured regression/sanity benchmark, **not UCI**.
+
+| Variant A | FP32 | INT8 |
+|---|---:|---:|
+| ONNX bytes | 20,565 | 10,682 |
+| ROC-AUC | 0.706742 | 0.707104 |
+| F1 at 0.5 | 0.348485 | 0.348485 |
+| Brier | 0.238755 | 0.238704 |
+
+Export maximum absolute logit difference PyTorch–ONNX: 5.96e-8.
+INT8 file reduction: 48.06%. INT8 discrepancy in logits on random vectors: 0.05314.
+Variant B FP32 AUC 0.730035, INT8 AUC 0.726924 (drop 0.003111).
+Both pass synthetic quality gate. Variant B F1 at threshold 0.5 = 0.020619,
+so these scores do not imply a useful classification threshold or eligibility for deployment.
+
+| Batch | PyTorch mean ms | ONNX FP32 mean ms | ONNX INT8 mean ms |
+|---:|---:|---:|---:|
+| 1 | 0.037197 | 0.011470 | 0.015201 |
+| 32 | 0.048065 | 0.015787 | 0.020287 |
+| 128 | 0.060948 | 0.028777 | 0.036012 |
+
+Batch=1 p95: 0.042594, 0.012199, 0.015620 ms respectively.
+FP32 approximately 3.24x faster than PyTorch in this microbenchmark, INT8 2.45x.
+INT8 saves space but is slower than FP32 on this runner. Prefer FP32 if latency
+is the only objective, INT8 if artifact size matters; select in a target-host
+HTTP benchmark, with preprocessing included. The initial CPU-only environment
+remains a hypothesis until real UCI and load tests. No GPU result on this runner.
+ 
+Source: [CI logs and uploaded synthetic artifacts](https://github.com/tamararozhnova88-cyber/credit-scoring-model/actions/runs/52106445631).

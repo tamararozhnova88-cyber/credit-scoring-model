@@ -11,8 +11,13 @@
 | Terraform init/validate staging | PASS | GitHub Actions run 52106445631, commit 75af067 |
 | Terraform init/validate production | PASS | same CI run |
 | Full pytest local | Not run | pytest and PyTorch/ONNX/Pandera absent locally |
+| GitHub Actions pytest | PASS | 15 passed; 1 warning |
+| Neural train, ONNX, INT8, benchmark | PASS | both synthetic models trained and exported |
+| Evidently report | PASS | synthetic batch |
+| Integration tests | PASS | 2 passed; 1 warning |
 | Real UCI training, CPU/GPU, Docker/K8s/Cloud | Not verified | need data, runtime and/or infrastructure |
  
 CI details: https://github.com/tamararozhnova88-cyber/credit-scoring-model/actions/runs/52106445631
-The GitHub Actions Python job was still in progress at the time of this report.
-Latest CI jobs show the final validation state. No paid instances provisioned.
+All jobs in the linked CI run completed successfully. A subsequent run for commit
+7e8b41731c2ce81ae9c48d186c90bb44d0a3ca2c also passed both Terraform jobs; its expanded
+Python/Docker smoke job was still running. See latest CI for final state. No paid instances provisioned.

@@ -36,6 +36,31 @@ jobs:
             models/challenger/*json
             reports/benchmarks/*.json
             reports/drift/
+      - name: Check public DVC data access
+        id: uci
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          if dvc pull data/raw/UCI_Credit_Card.csv; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Public DVC data unavailable; run UCI benchmark with authorized credentials." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Actual UCI train and benchmark
+        if: steps.uci.outputs.available == 'true'
+        run: |
+          python -m src.data.make_dataset data/raw/UCI_Credit_Card.csv data/processed
+          python -m mlops.train_bundle
+          python -m scripts.benchmarks.inference
+      - uses: actions/upload-artifact@v4
+        if: steps.uci.outputs.available == 'true'
+        with:
+          name: uci-benchmark-results
+          path: |
+            models/neural/*json
+            models/challenger/*json
+            reports/benchmarks/cpu.json
   terraform:
     runs-on: ubuntu-latest
     strategy:
