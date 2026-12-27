@@ -398,3 +398,11 @@ Potential improvements include:
 
 # \*\*Project type:\*\* Educational end-to-end MLOps pipeline for credit default prediction.
 
+
+
+## Track 2 — Production MLOps extension (Рожнова Тамара)
+
+See [complete launch guide and assessment matrix](docs/production_project.md),
+[architecture](docs/architecture.md), [benchmark protocol](docs/benchmark_report.md)
+and [incident runbook](docs/runbook.md). This extension is an educational environment;
+cloud deployment and benchmark results are not claimed unless actually measured.
