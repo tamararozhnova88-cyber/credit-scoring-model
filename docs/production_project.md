@@ -100,3 +100,13 @@ via new immutable image release, no overwrite. A/B hash uses opaque ID, no PII l
 See [architecture](architecture.md), [benchmark report](benchmark_report.md), [runbook](runbook.md).
 No paid resources created or merge to main; actual production-grade credit service requires
 independent fairness, calibration, privacy/security and regulatory validation.
+
+### Локальный Airflow
+Дополнительный `docker-compose.airflow.yml` запускает PostgreSQL, scheduler и webserver.
+Задайте локально AIRFLOW_DB_PASSWORD (URL-safe), AIRFLOW_FERNET_KEY (Fernet),
+AIRFLOW_WEB_SECRET и AIRFLOW_ADMIN_PASSWORD; не сохраняйте их в Git.
+Подготовьте `data/incoming/{reference,current,train,validation}.csv` и проверьте
+право записи в models/registry и reports/drift у AIRFLOW_UID (Linux: id -u).
+Запуск: `docker compose -f docker-compose.airflow.yml up --build -d`, UI :8081.
+Проверьте DAG credit_retraining, входные партии и состояние candidate registry.
+Compose не проверялся в текущем окружении, где Docker недоступен.

@@ -11,6 +11,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - run: pip install 'torch>=2.5,<2.9' --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements.txt -r mlops/requirements-training.txt pyyaml
       - run: python -m compileall -q src scripts mlops airflow k8s
       - run: python -m pytest -q
@@ -19,6 +20,14 @@ jobs:
       - run: python -m scripts.benchmarks.inference
       - run: python -m mlops.drift --reference data/demo/train.csv --current data/demo/test.csv
       - run: python -m pytest -q mlops/test_integration.py
+      - name: Build and smoke-test backend image
+        run: |
+          docker build -f docker/backend.Dockerfile -t scoring-backend:smoke .
+          docker build -f docker/frontend.Dockerfile -t scoring-frontend:smoke .
+          docker run -d --name backend-smoke -p 127.0.0.1:8000:8000 scoring-backend:smoke
+          trap 'docker logs backend-smoke; docker rm -f backend-smoke' EXIT
+          curl --fail --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/ready
+          python -m mlops.load_test --instance github-runner-synthetic --requests 30
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-smoke-results

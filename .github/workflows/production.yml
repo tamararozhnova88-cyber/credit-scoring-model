@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - run: pip install 'torch>=2.5,<2.9' --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements.txt -r mlops/requirements-training.txt pyyaml pip-audit
       - run: |
           if [ -n "$DVC_HTTP_USER" ] && [ -n "$DVC_HTTP_PASSWORD" ]; then

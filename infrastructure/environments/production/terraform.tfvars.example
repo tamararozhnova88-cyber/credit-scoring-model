@@ -1,0 +1,9 @@
+cloud_id      = "your-cloud-id"
+folder_id     = "your-folder-id"
+zone          = "ru-central1-a"
+bucket        = "globally-unique-environment-artifact-bucket"
+cluster_sa_id = "existing-cluster-service-account-id"
+node_sa_id    = "existing-node-service-account-id"
+kms_key_id    = "existing-kms-key-id"
+admin_cidr    = "10.0.0.0/24" # replace with trusted admin VPC CIDR
+enable_gpu    = false

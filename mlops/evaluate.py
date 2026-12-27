@@ -29,7 +29,24 @@ def evaluate(directory, test_csv, min_auc=.70, max_drop=.01):
         results[name] = {"auc":float(roc_auc_score(y,p)), "brier":float(brier_score_loss(y,p)),
                          "f1":float(f1_score(y,p>=.5,zero_division=0)),
                          "bytes":(Path(directory)/name).stat().st_size}
-    a,b = results.values()
+    # Compare independently on real transformed holdout rows, not just random vectors.
+    import torch
+    from src.models.neural import CreditMLP
+    directory = Path(directory)
+    pre = joblib.load(directory/"preprocessor.joblib")
+    x = pre["preprocessor"].transform(pre["features"].transform(frame.drop(columns=[TARGET])))
+    ckpt = torch.load(directory/"model.pt", map_location="cpu", weights_only=True)
+    net = CreditMLP(ckpt["input_dim"]).eval()
+    net.load_state_dict(ckpt["state_dict"])
+    with torch.inference_mode():
+        expected = torch.sigmoid(net(torch.from_numpy(np.asarray(x,dtype="float32")))).numpy()
+    actual = scores(directory,frame,"model.onnx")
+    np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-5)
+    results["model.pt"]={"auc":float(roc_auc_score(y,expected)),
+                         "brier":float(brier_score_loss(y,expected)),
+                         "f1":float(f1_score(y,expected>=.5,zero_division=0)),
+                         "bytes":(directory/"model.pt").stat().st_size}
+    a,b = results["model.onnx"],results["model.int8.onnx"]
     passed = b["auc"]>=min_auc and a["auc"]-b["auc"]<=max_drop
     result = {"test_rows":len(frame),"test_csv":str(test_csv),"models":results,"passed":bool(passed)}
     (Path(directory)/"evaluation.json").write_text(json.dumps(result,indent=2))

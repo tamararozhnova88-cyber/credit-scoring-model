@@ -32,3 +32,5 @@ reports/drift/
 *.tfvars
 *.tfplan
 .env
+models/registry/
+data/incoming/

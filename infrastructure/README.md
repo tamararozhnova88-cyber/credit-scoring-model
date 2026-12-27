@@ -20,3 +20,12 @@ terraform plan -out=tfplan
 
 Не запускайте apply без проверки стоимости и плана. Фактический validate/plan
 в облачной среде пока не выполнен.
+
+
+## Проверка
+GitHub Actions CI run 52106445631: staging и production успешно выполнили
+`terraform init -backend=false` и `terraform validate` для коммита
+`75af067e7266174bb58437c6a456184a6e452722`. Это не проверка cloud plan или apply.
+В модуль VPC добавлен NAT gateway и маршрут egress. Укажите допустимый
+`admin_cidr` для доступа к приватному master и проверьте маршрутизацию из runner.
+Параметры можно скопировать из terraform.tfvars.example.
