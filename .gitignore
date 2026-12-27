@@ -21,3 +21,14 @@ data/processed/
 models/*.pkl
 
 .dvc/cache/
+
+models/neural/
+models/challenger/
+data/demo/
+reports/benchmarks/*.json
+reports/drift/
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+.env

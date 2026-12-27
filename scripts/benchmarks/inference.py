@@ -2,6 +2,7 @@
 import argparse
 import json
 import time
+import platform
 from pathlib import Path
 import numpy as np
 import onnxruntime as ort
@@ -33,12 +34,15 @@ def run(model_dir="models/neural", batch_sizes=(1, 32, 128)):
     model = CreditMLP(checkpoint["input_dim"]).eval()
     model.load_state_dict(checkpoint["state_dict"])
     torch.set_num_threads(1)
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 1
+    opts.inter_op_num_threads = 1
     sessions = {
-        "onnx_fp32_cpu": ort.InferenceSession(str(root / "model.onnx"), providers=["CPUExecutionProvider"])
+        "onnx_fp32_cpu": ort.InferenceSession(str(root / "model.onnx"), sess_options=opts, providers=["CPUExecutionProvider"])
     }
     if (root / "model.int8.onnx").is_file():
         sessions["onnx_int8_cpu"] = ort.InferenceSession(
-            str(root / "model.int8.onnx"), providers=["CPUExecutionProvider"]
+            str(root / "model.int8.onnx"), sess_options=opts, providers=["CPUExecutionProvider"]
         )
     results = []
     for batch in batch_sizes:
@@ -51,9 +55,26 @@ def run(model_dir="models/neural", batch_sizes=(1, 32, 128)):
         for name, session in sessions.items():
             result = benchmark(lambda d, s=session: s.run(None, {"features": d}), data)
             results.append({"engine": name, "batch_size": batch, **result})
+    if torch.cuda.is_available():
+        gpu = model.to("cuda")
+        def gpu_fn(d):
+            with torch.inference_mode():
+                out = gpu(torch.from_numpy(d).to("cuda")).cpu().numpy()
+                torch.cuda.synchronize()
+                return out
+        for batch in batch_sizes:
+            data = np.random.default_rng(batch).normal(
+                size=(batch, checkpoint["input_dim"])
+            ).astype("float32")
+            results.append({"engine": "pytorch_cuda_including_transfer",
+                            "batch_size": batch, **benchmark(gpu_fn, data)})
+    metadata = {"platform": platform.platform(), "cpu": platform.processor(),
+                "torch": torch.__version__, "ort": ort.__version__,
+                "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+                "results": results}
     output = Path("reports/benchmarks")
     output.mkdir(parents=True, exist_ok=True)
-    (output / "cpu.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    (output / "cpu.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     print(json.dumps(results, indent=2))
     return results
 
@@ -63,3 +84,4 @@ if __name__ == "__main__":
     parser.add_argument("--model-dir", default="models/neural")
     args = parser.parse_args()
     run(args.model_dir)
+

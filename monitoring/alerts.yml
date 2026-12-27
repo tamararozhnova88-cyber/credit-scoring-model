@@ -1,0 +1,33 @@
+groups:
+  - name: scoring
+    rules:
+      - alert: ScoringDown
+        expr: up{job="scoring"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Scoring unavailable", runbook: "docs/runbook.md"}
+      - alert: ScoringHighErrorRate
+        expr: sum(rate(scoring_requests_total{route="/predict",status=~"5.."}[5m])) / clamp_min(sum(rate(scoring_requests_total{route="/predict"}[5m])), 0.001) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Prediction 5xx > 5%", runbook: "docs/runbook.md"}
+      - alert: ScoringSlow
+        expr: histogram_quantile(0.95,sum by(le)(rate(scoring_request_duration_seconds_bucket{route="/predict"}[5m]))) > 0.25
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "P95 latency > 250 ms", runbook: "docs/runbook.md"}
+      - alert: ModelDrift
+        expr: scoring_drift_warning == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Data or labeled-performance drift", runbook: "docs/runbook.md"}
+      - alert: DriftReportStale
+        expr: time() - scoring_drift_timestamp_seconds > 86400
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Drift report stale", runbook: "docs/runbook.md"}
+      - alert: DriftReportMissing
+        expr: scoring_drift_report_available == 0 or up{job="drift"} == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "No drift report available", runbook: "docs/runbook.md"}

@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.6.3"
   required_providers {
     yandex = {
       source = "yandex-cloud/yandex"
@@ -17,6 +17,7 @@ terraform {
     skip_s3_checksum = true
   }
 }
+variable "admin_cidr" { type = string }
 variable "cloud_id" { type = string }
 variable "folder_id" { type = string }
 variable "zone" { type = string }
@@ -37,6 +38,7 @@ module "network" {
   source = "../../modules/network"
   name = "credit-staging"
   zone = var.zone
+  admin_cidr = var.admin_cidr
   cidr = "10.20.0.0/24"
 }
 module "storage" {
@@ -61,3 +63,4 @@ module "monitoring" {
   folder_id = var.folder_id
 }
 output "cluster_id" { value = module.kubernetes.cluster_id }
+

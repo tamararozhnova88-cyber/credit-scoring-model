@@ -1,0 +1,7 @@
+route:
+  receiver: local
+  group_by: [alertname, severity]
+  group_wait: 30s
+receivers:
+  - name: local
+# Alerts are visible in Alertmanager UI. Configure authenticated notification receiver before production.

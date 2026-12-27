@@ -1,0 +1,127 @@
+name: Build test deploy monitor
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy validated release to existing clusters (requires approval)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: scoring-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.images.outputs.backend }}
+      frontend: ${{ steps.images.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt -r mlops/requirements-training.txt pyyaml pip-audit
+      - run: |
+          if [ -n "$DVC_HTTP_USER" ] && [ -n "$DVC_HTTP_PASSWORD" ]; then
+            dvc remote modify --local dagshub auth basic
+            dvc remote modify --local dagshub user "$DVC_HTTP_USER"
+            dvc remote modify --local dagshub password "$DVC_HTTP_PASSWORD"
+          fi
+          dvc pull data/raw/UCI_Credit_Card.csv
+        env:
+          DVC_HTTP_USER: ${{ secrets.DAGSHUB_USER }}
+          DVC_HTTP_PASSWORD: ${{ secrets.DAGSHUB_TOKEN }}
+      - run: python -m src.data.make_dataset data/raw/UCI_Credit_Card.csv data/processed
+      - run: python -m mlops.train_bundle
+      - run: python -m scripts.benchmarks.inference
+      - run: python -m pytest -q
+      - run: python -m pytest -q mlops/test_integration.py
+      - run: pip-audit
+      - id: images
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          backend="$repo/backend:$GITHUB_SHA"
+          frontend="$repo/frontend:$GITHUB_SHA"
+          docker build -f docker/backend.Dockerfile -t "$backend" .
+          docker build -f docker/frontend.Dockerfile -t "$frontend" .
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+      - uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: ${{ steps.images.outputs.backend }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: ${{ steps.images.outputs.frontend }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "${{ steps.images.outputs.backend }}"
+          docker push "${{ steps.images.outputs.frontend }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: actual-uci-evaluation
+          path: |
+            models/neural/*json
+            models/challenger/*json
+            reports/benchmarks/*.json
+  deploy-staging:
+    needs: build
+    if: inputs.deploy
+    runs-on: [self-hosted, scoring-private]
+    environment: staging
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/deploy_scoring.sh
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_B64 }}
+          NAMESPACE: scoring-staging
+          BACKEND_IMAGE: ${{ needs.build.outputs.backend }}
+          FRONTEND_IMAGE: ${{ needs.build.outputs.frontend }}
+          SCORING_HOST: ${{ vars.SCORING_HOST }}
+          SCORING_API_TOKEN: ${{ secrets.SCORING_API_TOKEN }}
+          AB_PERCENT: "10"
+  deploy-production:
+    needs: [build, deploy-staging]
+    if: inputs.deploy
+    runs-on: [self-hosted, scoring-private]
+    environment: production
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/deploy_scoring.sh
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_B64 }}
+          NAMESPACE: scoring-production
+          BACKEND_IMAGE: ${{ needs.build.outputs.backend }}
+          FRONTEND_IMAGE: ${{ needs.build.outputs.frontend }}
+          SCORING_HOST: ${{ vars.SCORING_HOST }}
+          SCORING_API_TOKEN: ${{ secrets.SCORING_API_TOKEN }}
+          AB_PERCENT: "0"
+  monitor:
+    needs: deploy-production
+    if: inputs.deploy
+    runs-on: [self-hosted, scoring-private]
+    environment: production
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          export KUBECONFIG="$(mktemp)"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "$KUBE_CONFIG_B64" | base64 -d > "$KUBECONFIG"
+          kubectl -n scoring-production get deploy,pod,hpa
+          kubectl -n scoring-production rollout status deployment/backend --timeout=120s
+          curl --fail --silent --show-error "https://$SCORING_HOST/"
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_B64 }}
+          SCORING_HOST: ${{ vars.SCORING_HOST }}

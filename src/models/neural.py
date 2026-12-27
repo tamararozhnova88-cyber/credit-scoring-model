@@ -40,6 +40,9 @@ def train_nn(
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+    if epochs < 1:
+        raise ValueError("epochs must be positive")
+    torch.set_num_threads(1)
     df = pd.read_csv(train_csv)
     X = df.drop(columns=[TARGET])
     y = df[TARGET].to_numpy(dtype=np.float32)
@@ -58,11 +61,7 @@ def train_nn(
     y_val = torch.from_numpy(y[val_idx])
     net = CreditMLP(train_tensor.shape[1])
     optimizer = torch.optim.Adam(net.parameters(), lr=1e-3)
-    positive = float(y_train.sum())
-    negative = len(y_train) - positive
-    criterion = nn.BCEWithLogitsLoss(
-        pos_weight=torch.tensor(negative / max(positive, 1.0))
-    )
+    criterion = nn.BCEWithLogitsLoss()
     ds = torch.utils.data.TensorDataset(train_tensor, y_train)
     loader = torch.utils.data.DataLoader(
         ds, batch_size=256, shuffle=True, generator=torch.Generator().manual_seed(seed)
@@ -101,3 +100,4 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=30)
     args = parser.parse_args()
     train_nn(args.train, args.output, args.epochs)
+

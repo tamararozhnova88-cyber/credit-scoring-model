@@ -24,3 +24,19 @@ stages:
     metrics:
       - metrics.json:
           cache: false
+
+  neural:
+    cmd: python -m mlops.train_bundle
+    deps:
+      - src/models/neural.py
+      - src/models/pipeline.py
+      - src/features/build_features.py
+      - mlops/train_bundle.py
+      - mlops/evaluate.py
+      - scripts/model_training/onnx_conversion.py
+      - scripts/model_training/quantize_onnx.py
+      - data/processed/train.csv
+      - data/processed/test.csv
+    outs:
+      - models/neural
+      - models/challenger

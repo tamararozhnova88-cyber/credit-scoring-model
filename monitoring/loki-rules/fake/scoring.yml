@@ -1,0 +1,11 @@
+groups:
+  - name: scoring-logs
+    interval: 1m
+    rules:
+      - alert: ScoringErrorsInLogs
+        expr: sum(count_over_time({container=~".*backend.*"} | json | status >= 500 [5m])) > 10
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than ten 5xx log events in five minutes"
+          runbook: "docs/runbook.md"
