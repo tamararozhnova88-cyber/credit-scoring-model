@@ -42,7 +42,7 @@ jobs:
         timeout-minutes: 5
         shell: bash
         run: |
-          if dvc pull data/raw/UCI_Credit_Card.csv; then
+          if dvc pull data/raw/UCI_Credit_Card.csv.dvc; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"

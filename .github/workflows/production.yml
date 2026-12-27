@@ -31,7 +31,7 @@ jobs:
             dvc remote modify --local dagshub user "$DVC_HTTP_USER"
             dvc remote modify --local dagshub password "$DVC_HTTP_PASSWORD"
           fi
-          dvc pull data/raw/UCI_Credit_Card.csv
+          dvc pull data/raw/UCI_Credit_Card.csv.dvc
         env:
           DVC_HTTP_USER: ${{ secrets.DAGSHUB_USER }}
           DVC_HTTP_PASSWORD: ${{ secrets.DAGSHUB_TOKEN }}

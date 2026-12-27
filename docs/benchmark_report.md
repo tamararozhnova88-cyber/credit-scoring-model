@@ -60,3 +60,15 @@ HTTP benchmark, with preprocessing included. The initial CPU-only environment
 remains a hypothesis until real UCI and load tests. No GPU result on this runner.
  
 Source: [CI logs and uploaded synthetic artifacts](https://github.com/tamararozhnova88-cyber/credit-scoring-model/actions/runs/52106445631).
+
+## Measured HTTP load smoke (run 52107189848)
+Backend Docker container, synthetic fixture, 30 requests per concurrency setting. No cloud instance provisioned.
+
+| Concurrency | Success | Requests/s | P95 ms | Error rate |
+|---:|---:|---:|---:|---:|
+| 1 | 30/30 | 112.31 | 9.85 | 0% |
+| 8 | 30/30 | 112.34 | 97.46 | 0% |
+| 32 | 30/30 | 107.14 | 265.00 | 0% |
+
+P95 at concurrency 32 exceeds the provisional 250 ms target. Further capacity tests should profile preprocessing and replica scaling on the intended hardware; microbenchmark alone does not demonstrate an end-to-end SLA.
+[CI evidence](https://github.com/tamararozhnova88-cyber/credit-scoring-model/actions/runs/52107189848).

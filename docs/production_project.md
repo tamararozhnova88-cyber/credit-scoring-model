@@ -12,7 +12,7 @@ git switch feature/mlops-production-project
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt -r mlops/requirements-training.txt pyyaml
-dvc pull data/raw/UCI_Credit_Card.csv
+dvc pull data/raw/UCI_Credit_Card.csv.dvc
 python -m src.data.make_dataset data/raw/UCI_Credit_Card.csv data/processed
 python -m mlops.train_bundle
 python -m scripts.benchmarks.inference

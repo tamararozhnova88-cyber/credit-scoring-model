@@ -21,3 +21,6 @@ CI details: https://github.com/tamararozhnova88-cyber/credit-scoring-model/actio
 All jobs in the linked CI run completed successfully. A subsequent run for commit
 7e8b41731c2ce81ae9c48d186c90bb44d0a3ca2c also passed both Terraform jobs; its expanded
 Python/Docker smoke job was still running. See latest CI for final state. No paid instances provisioned.
+
+## Latest verified run: 52107189848
+Commit 83b184107b40ff4192f144fa30bd463c2fdca086: all three jobs success. 15 pytest and 2 integration tests, independent synthetic holdout agreement, ONNX/INT8, Evidently, both Terraform validate, both Docker images built, running backend returned HTTP 200 readiness. 90/90 successful HTTP requests. Previous readiness connection-reset failure resolved by retrying all transient errors. The UCI data access step initially targeted CSV rather than its DVC pointer; fixed in subsequent commit, actual data experiment still pending at this point.
