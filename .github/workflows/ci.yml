@@ -26,8 +26,9 @@ jobs:
           docker build -f docker/frontend.Dockerfile -t scoring-frontend:smoke .
           docker run -d --name backend-smoke -p 127.0.0.1:8000:8000 scoring-backend:smoke
           trap 'docker logs backend-smoke; docker rm -f backend-smoke' EXIT
-          curl --fail --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/ready
+          curl --fail --retry 30 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:8000/ready
           python -m mlops.load_test --instance github-runner-synthetic --requests 30
+          python -c 'import json; d=json.load(open("reports/benchmarks/http_load.json")); assert all(r["error_rate"] <= .05 for r in d["results"]), d'
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-smoke-results
